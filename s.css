@@ -1,0 +1,17 @@
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#12132a;color:#fff;min-height:100vh}
+#app{max-width:520px;margin:0 auto;padding:18px}h1{font-size:28px}h2{font-size:24px}
+button,select,input{font:inherit;border-radius:12px;border:0;padding:14px;width:100%;margin:6px 0}
+input,select{background:#23244a;color:#fff;text-align:center;font-size:20px}
+button{background:#2f3170;color:#fff;cursor:pointer}button.go{background:#ff4f8b;font-weight:700}
+.choice{font-size:20px;padding:18px}.choice.sel{background:#ff4f8b}.choice:disabled{opacity:.35}
+.badge{display:inline-block;background:#ffb703;color:#222;border-radius:20px;padding:4px 14px;font-weight:700}
+.b0,.b1{background:#23244a;border-radius:8px;height:10px;overflow:hidden;margin:8px 0}.fill,#bar{height:100%;background:#ff4f8b;transition:width .3s linear}
+.row{display:flex;gap:12px;background:#1d1e40;border-radius:12px;padding:10px 14px;margin:6px 0}.row span{flex:1}.row em{font-style:normal;color:#ffb703}
+.warn{background:#3b2a5a;border:2px dashed #ffb703;border-radius:14px;padding:14px;margin:10px 0;font-size:18px}
+.er{color:#ff8a8a}.code{font-size:80px;letter-spacing:12px;font-weight:800;color:#ffb703}.hl{color:#ff4f8b}.big{font-size:48px;font-weight:800}
+.chips span{display:inline-block;background:#23244a;border-radius:20px;padding:6px 14px;margin:4px}.chips .off{opacity:.4}
+.rules li{margin:10px 0;line-height:1.35}
+.pod{display:flex;justify-content:center;align-items:flex-end;gap:12px;margin:20px 0}.pl{text-align:center;width:30%}.blk{background:#2f3170;border-radius:12px 12px 0 0;padding-top:10px;font-size:26px}.p0 .blk{height:200px;background:#ff4f8b}.p1 .blk{height:150px}.p2 .blk{height:110px}
+.tv #app{max-width:1100px;font-size:26px}.tv h1{font-size:54px}.tv h2{font-size:44px}.tv .choices{display:grid;grid-template-columns:1fr 1fr;gap:16px}.tv .choice{background:#23244a;border-radius:16px;padding:22px;text-align:center;font-size:34px}.tv button{width:auto;padding:14px 28px;margin:6px}.tv .row{font-size:28px}
+.top{position:fixed;top:6px;right:10px;background:#ffb703;color:#222;padding:2px 10px;border-radius:8px;font-size:13px;font-weight:700}
+.eq{opacity:.7;margin:10px 0}

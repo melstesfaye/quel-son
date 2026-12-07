@@ -1,0 +1,16 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Suivi</title><link rel=stylesheet href=s.css><body><div id=app></div><script>
+const pin=localStorage.apin||(localStorage.apin=prompt('Code admin ?')||'');
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function load(){const r=await fetch('/api/status?pin='+encodeURIComponent(pin)),j=await r.json();
+ if(!r.ok){localStorage.removeItem('apin');document.getElementById('app').innerHTML='<p class=er>'+esc(j.err)+' — recharge la page.</p>';return}
+ const done=j.names.filter(x=>x.n===x.need),part=j.names.filter(x=>x.n>0&&x.n<x.need),none=j.names.filter(x=>x.n===0);
+ document.getElementById('app').innerHTML=`<h1>📋 Suivi des sons</h1><div class=big>${done.length}/${j.names.length}</div><p>ont envoyé tous leurs sons</p>
+ ${none.length?`<div class=warn>⏳ Rien reçu : <b>${none.map(x=>esc(x.name)).join(', ')}</b></div>`:''}
+ ${part.length?`<div class=warn>✏️ Incomplet : <b>${part.map(x=>esc(x.name)+' ('+x.n+'/'+x.need+')').join(', ')}</b></div>`:''}
+ ${!none.length&&!part.length?'<div class=warn>🎉 Tout le monde a répondu !</div>':''}
+ ${j.names.map(x=>`<div class=row><span>${esc(x.name)}</span><em>${x.n}/${x.need}</em>${x.bound?`<button style="width:auto;margin:0;padding:4px 10px" onclick="unb('${x.name}')">Débloquer</button>`:''}</div>`).join('')}
+ <p>Spotify : ${j.spotify?'✅ connecté':'❌ non connecté'} <a style="color:#ffb703" href="/spotify/login?pin=${encodeURIComponent(pin)}">${j.spotify?'Reconnecter':'Connecter Spotify'}</a></p>
+ <p><small>Cette page n'affiche jamais les morceaux. « Débloquer » libère un prénom si quelqu'un change de téléphone.</small></p>`}
+async function unb(name){if(!confirm('Débloquer '+name+' ?'))return;await fetch('/api/unbind',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,name})});load()}
+load();setInterval(load,20000);
+</script>

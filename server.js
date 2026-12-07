@@ -1,5 +1,7 @@
 const express=require('express'),http=require('http'),os=require('os'),{WebSocketServer}=require('ws');
 const app=express();app.use(express.static(__dirname+'/public'));
+const WEB=['admin.html','play.html','songs.html','tv.html','s.css','s.js'];
+app.get('/:f',(q,res,next)=>WEB.includes(q.params.f)?res.sendFile(__dirname+'/'+q.params.f):next());
 const server=http.createServer(app),wss=new WebSocketServer({server});
 const PORT=process.env.PORT||3000;
 const REVEAL_S=20,RANK_S=45,COUNT_S=5,PIN=process.env.ADMIN_PIN||'0000';

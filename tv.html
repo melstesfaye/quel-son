@@ -1,0 +1,31 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Qui a choisi ce son ?</title><link rel=stylesheet href=s.css>
+<body class=tv><div class=top>MODE TEST</div><div id=app></div><script src=s.js></script><script>
+conn(()=>send({t:'tv'}));
+let AC,lastN=-1,lastQ=-1;
+function unlock(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();}
+document.addEventListener('click',unlock);
+function beep(f,d=.18){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.25,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.start();o.stop(AC.currentTime+d);}
+window.onCount=n=>{if(n!==lastN){lastN=n;if(n>0)beep(n<=3?700:480)}};
+document.onkeydown=e=>{if(['n','N',' ','ArrowRight'].includes(e.key)){e.preventDefault();send({t:'skip'})}};
+const est=(s,p)=>{const n=p*11;return Math.round((n*(5+s.timer+s.revealS)+Math.floor(n/3)*s.rankS)/60)};
+const nxt=`<p>Suite dans <b id=cd></b> s &nbsp; <button onclick="send({t:'skip'})">⏭ Passer</button></p>`;
+const pod=l=>`<div class=pod>`+[1,0,2].map(i=>l[i]?`<div class="pl p${i}"><div>${esc(l[i].name)}</div><div class=blk>${['🥇','🥈','🥉'][i]}<br>${l[i].score}</div></div>`:'').join('')+`</div>`;
+function render(){const s=S,a=document.getElementById('app');let h='';
+if(s.phase!=='count')lastN=-1;if(s.phase==='lobby')lastQ=-1;
+if(s.phase==='question'&&s.q.n!==lastQ){lastQ=s.q.n;beep(1000,.5);}
+if(s.phase==='lobby')h=`<h1>🎧 Qui a choisi ce son ?</h1><p>Sur ton téléphone : <b>${esc(s.url)}</b></p><div class=code>${s.code}</div>
+<div class=chips>${s.players.map(p=>`<span class="${p.on?'':'off'}">${esc(p.name)}${p.bot?' 🤖':''}</span>`).join('')||'En attente des joueurs…'}</div>
+<p>Temps de réponse : ${[20,30,45].map(t=>`<button class="${s.timer===t?'go':''}" onclick="send({t:'cfg',timer:${t}})">${t} s</button>`).join('')}</p>
+<p>Nombre de questions : ${[2,3].map(p=>`<button class="${s.per===p?'go':''}" onclick="send({t:'cfg',per:${p}})">${p} titres/pers. · ${p*11} questions · ≈ ${est(s,p)} min</button>`).join('')}</p>
+<p style="opacity:.5;font-size:16px">Durée maximale estimée (récaps non skippés, tout le monde prend tout son temps) : en pratique, comptez un peu moins.</p>
+<button onclick="send({t:'bots'})">🤖 Compléter avec des bots (test)</button><button class=go onclick="send({t:'start'})">Lancer</button>`;
+else if(s.phase==='rules')h=rules(s.timer)+`<button class=go onclick="send({t:'go'})">C'est parti !</button>`;
+else if(s.phase==='count')h=`<div style="text-align:center"><h2>Question ${s.q.n}/${s.q.total}</h2><div class=big style="font-size:240px" id=cd></div><h2>Prêts ? 🎧</h2></div>`;
+else if(s.phase==='question'){const q=s.q;h=prog(q)+`<span class=badge>${q.theme}</span><h2>${esc(q.text)}</h2><div class=eq>🎵 Lecture simulée (mode test) — qui a choisi ce morceau ?</div>
+<div class=choices>${q.choices.map(c=>`<div class=choice>${esc(c)}</div>`).join('')}</div>
+<p><b id=cd></b> s · ${s.answered}/${s.need} ont répondu</p><div class=b1><div id=bar></div></div>`;}
+else if(s.phase==='reveal'){const r=s.reveal;h=`${prog(s.q)}<h2>C'était à <span class=hl>${esc(r.owner)}</span> !</h2><div class=eq>🎵 ${esc(r.song)}</div>`+r.rows.map(x=>`<div class=row><span>${x.ok?'✅':x.answered?'❌':'⏱️'} ${esc(x.name)}</span><em>${x.pts?'+'+x.pts:'0'}</em></div>`).join('')+`<div class=row style="opacity:.6"><span>🎵 ${esc(r.owner)} (son morceau)</span><em>—</em></div>`+nxt;}
+else if(s.phase==='ranking')h=`<h2>🏆 Classement après ${s.q.n} questions</h2>${pod(s.players)}${rowsH(s.players,3,5)}`+nxt;
+else h=`<h1>🏁 Classement final</h1>${pod(s.players)}${rowsH(s.players,3,20)}<button onclick="send({t:'reset'})">Nouvelle partie</button>`;
+a.innerHTML=h;tick();}
+</script>

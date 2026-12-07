@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Mes sons</title><link rel=stylesheet href=s.css>
+<style>.card{background:#17183a;border-radius:16px;padding:14px;margin:14px 0}.pick,.res{display:flex;gap:10px;align-items:center;background:#1d1e40;border-radius:12px;padding:8px;margin:6px 0}.res{cursor:pointer}.pick img,.res img{width:56px;height:56px;border-radius:8px;background:#2f3170}.ok{color:#7bed9f;margin-top:6px}small{opacity:.7}</style>
+<body><div id=app><h1>🎧 Choisis tes sons</h1><p>Aucun son n'est joué ici : cherche le titre, sélectionne-le, c'est tout. Tu peux revenir modifier tes choix jusqu'au début de la partie. <b>Ne montre pas tes choix aux autres 🤫</b></p>
+<p>Ton prénom</p><select id=nm></select><button class=go onclick=load()>Continuer</button><p id=msg class=er></p><div id=cards></div></div>
+<script>
+const NAMES=['Alexandre','Gaella','Julia','Lina','Maxime','Mélanie','Nicolas','Romain','Simon','Théodule','Yann'];
+const pid=localStorage.pid||(localStorage.pid=Math.random().toString(36).slice(2)+Date.now().toString(36));
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+$('nm').innerHTML=NAMES.map(n=>`<option>${n}</option>`).join('');if(localStorage.nm)$('nm').value=localStorage.nm;
+let NAME,TH=[],RES={},SEL={},tm={};
+async function api(u,o){const r=await fetch(u,o),j=await r.json();if(!r.ok)throw new Error(j.err||'Erreur');return j}
+async function load(){NAME=$('nm').value;localStorage.nm=NAME;$('msg').textContent='';try{TH=(await api(`/api/me?name=${encodeURIComponent(NAME)}&pid=${pid}`)).themes;$('cards').innerHTML=TH.map((_,i)=>`<div class=card id=c${i}></div>`).join('');TH.forEach((_,i)=>card(i))}catch(e){$('cards').innerHTML='';$('msg').textContent=e.message}}
+function pk(p){return `<div class=pick><img src="${esc(p.cover||'')}"><div><b>${esc(p.title)}</b><br>${esc(p.artist)}</div></div>`}
+function card(i){const t=TH[i],p=t.pick,el=$('c'+i);let h=`<span class=badge>${t.theme}</span><h3>${esc(t.text)}</h3>`;
+ if(SEL[i])h+=pk(SEL[i])+`<p><small>Optionnel : à quel moment commence le refrain ? (mm:ss)</small></p><input id=s${i} placeholder="ex : 1:05" value="${p&&p.id===SEL[i].id&&p.start!=null?fmt(p.start):''}"><button class=go onclick=save(${i})>Enregistrer ce choix</button><button onclick="SEL[${i}]=null;card(${i})">Annuler</button>`;
+ else if(p&&!t.edit)h+=pk(p)+(p.start!=null?`<small>Refrain à ${fmt(p.start)}</small>`:'')+`<div class=ok>✅ Enregistré</div><button onclick="TH[${i}].edit=1;card(${i})">Changer</button>`;
+ else h+=`<input id=q${i} placeholder="Cherche un titre ou un artiste…" oninput=srch(${i})><div id=r${i}></div>`;
+ el.innerHTML=h;}
+function srch(i){clearTimeout(tm[i]);tm[i]=setTimeout(async()=>{const v=$('q'+i).value;try{RES[i]=await api(`/api/search?name=${encodeURIComponent(NAME)}&q=${encodeURIComponent(v)}`);$('r'+i).innerHTML=RES[i].map((t,k)=>`<div class=res onclick=choose(${i},${k})><img src="${esc(t.cover)}"><div><b>${esc(t.title)}</b><br>${esc(t.artist)}<br><small>${esc(t.album)} · ${esc(t.year)}</small></div></div>`).join('')||'<small>Aucun résultat</small>'}catch(e){$('r'+i).innerHTML=`<p class=er>${esc(e.message)}</p>`}},400)}
+function choose(i,k){SEL[i]=RES[i][k];card(i)}
+async function save(i){try{const j=await api('/api/pick',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:NAME,pid,theme:TH[i].theme,track:SEL[i],start:$('s'+i).value})});TH[i].pick=j.pick;TH[i].edit=0;SEL[i]=null;card(i)}catch(e){alert(e.message)}}
+</script>

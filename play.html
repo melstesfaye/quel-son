@@ -1,0 +1,29 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Qui a choisi ce son ?</title><link rel=stylesheet href=s.css>
+<body><div class=top>MODE TEST</div><div id=app></div><script src=s.js></script><script>
+const pid=localStorage.pid||(localStorage.pid=Math.random().toString(36).slice(2));
+const saved=()=>{try{return JSON.parse(localStorage.q)}catch{return null}};
+conn(()=>{const q=saved();if(q)send({t:'join',...q,pid});if(location.hash==='#admin'){const p=localStorage.pin||(localStorage.pin=prompt('Code admin ?'));send({t:'adm',pin:p});}});
+window.onerr=m=>{if(m.startsWith('Code admin')){localStorage.removeItem('pin');return alert(m);}localStorage.removeItem('q');const e=document.getElementById('er');if(e)e.textContent=m;};
+function join(){const code=document.getElementById('cin').value.toUpperCase(),name=document.getElementById('nm').value;
+ localStorage.q=JSON.stringify({code,name});send({t:'join',code,name,pid});}
+function ans(i){send({t:'answer',i});S.me.answer=i;render();}
+const ord=r=>r===1?'1er':r+'e';
+function form(){const taken=new Set(S.players.filter(p=>!p.bot).map(p=>p.name)),o=S.names.filter(n=>!taken.has(n)).map(n=>`<option>${n}</option>`).join(''),sel=document.getElementById('nm');
+ if(sel){if(sel.dataset.o!==o){const v=sel.value;sel.innerHTML=o;sel.dataset.o=o;sel.value=v;}return;}
+ document.getElementById('app').innerHTML=`<h1>🎧 Qui a choisi ce son ?</h1><p>Code de la partie</p><input id=cin maxlength=4 autocapitalize=characters placeholder=ABCD><p>Ton prénom</p><select id=nm>${o}</select><button class=go onclick=join()>Rejoindre</button><p id=er class=er></p>`;
+ document.getElementById('nm').dataset.o=o;}
+function render(){const s=S,m=s.me,a=document.getElementById('app');if(!m)return form();let h='';
+if(s.phase==='lobby')h=`<h2>Salut ${esc(m.name)} 👋</h2><p>En attente du lancement… (${s.players.length} connectés)</p>`;
+else if(s.phase==='rules')h=rules(s.timer);
+else if(s.phase==='count')h=`<div style="text-align:center;margin-top:60px"><h2>Question ${s.q.n}/${s.q.total}</h2><div class=big style="font-size:140px" id=cd></div><p>Prépare-toi 🎧</p></div>`;
+else if(s.phase==='question'){const q=s.q;h=prog(q)+`<span class=badge>${q.theme}</span><h3>${esc(q.text)}</h3><p><b id=cd></b> s</p><div class=b1><div id=bar></div></div>`;
+ if(m.excluded)h+=`<div class=warn>🤫 <b>Chut !</b> Ce morceau est le tien. Tu ne joues pas ce tour : reste discret(e) !</div>`;
+ else if(m.answer!==null)h+=`<p>✅ Réponse envoyée, on attend les autres…</p>`;
+ h+=q.choices.map((c,i)=>`<button class="choice ${m.answer===i?'sel':''}" ${m.excluded||m.answer!==null?'disabled':''} onclick=ans(${i})>${esc(c)}</button>`).join('');}
+else if(s.phase==='reveal'){const r=s.reveal,x=r.rows.find(y=>y.name===m.name);
+ h=`<h2>C'était à <span class=hl>${esc(r.owner)}</span> !</h2><p>🎵 ${esc(r.song)}</p>`+(r.owner===m.name?`<div class=warn>C'était toi ! 🎶</div>`:`<div class=big>${x.ok?'✅ +'+x.pts:x.answered?'❌ 0':'⏱️ 0'}</div>`)+`<p>Tu es ${ord(m.rank)} avec ${m.score} pt</p><p>Suite dans <b id=cd></b> s</p>`;}
+else if(s.phase==='ranking')h=`<h2>🏆 Classement</h2><p>Tu es <b>${ord(m.rank)}</b> avec ${m.score} pt</p>${rowsH(s.players,0,5)}<p>Suite dans <b id=cd></b> s</p>`;
+else h=`<h1>🏁 Fin !</h1><p>Tu finis <b>${ord(m.rank)}</b> avec ${m.score} pt</p>${rowsH(s.players,0,20)}`;
+if(s.adm&&['reveal','ranking'].includes(s.phase))h+=`<button onclick="send({t:'skip'})">⏭ Passer</button>`;
+a.innerHTML=h;tick();}
+</script>
