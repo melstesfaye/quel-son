@@ -4,7 +4,7 @@ const server=http.createServer(app),wss=new WebSocketServer({server});
 const PORT=process.env.PORT||3000;
 const REVEAL_S=20,RANK_S=45,COUNT_S=5,PIN=process.env.ADMIN_PIN||'0000';
 const ip=Object.values(os.networkInterfaces()).flat().find(i=>/4/.test(i.family)&&!i.internal)?.address||'localhost';
-const URL_=process.env.PUBLIC_URL||`http://${ip}:${PORT}`;
+const URL_=process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||`http://${ip}:${PORT}`;
 const NAMES=['Mélanie','Maxime','Julia','Nicolas','Lina','Gaella','Alexandre','Théodule','Romain','Yann','Simon'];
 const TH={Ménage:"LE son que tu chantes à tue-tête quand tu fais du ménage",Sport:"Le son que tu écoutes quand tu pousses à la salle",Sexe:"Le son que tu écoutes pour faire l'amour",Autoroute:"Le son que tu écoutes à 140 sur l'autoroute au coucher du soleil",Travail:"Le son que tu mets au boulot pour te concentrer (ou absolument pas)",Rupture:"Le son que tu écoutes en mode rupture amoureuse",Fête:"Le son qui te fait aller sur la piste de danse DI-RECT",Nostalgie:"Le son qui te rend nostalgique",Moral:"Le son que tu écoutes quand t'as confiance en toi",Réconfort:"Le son que tu écoutes quand t'as besoin de réconfort"};
 const A={Théodule:['Ménage','Nostalgie','Sexe'],Mélanie:['Autoroute','Travail','Rupture'],Alexandre:['Autoroute','Nostalgie','Réconfort'],Nicolas:['Réconfort','Nostalgie','Autoroute'],Gaella:['Fête','Moral','Sport'],Lina:['Ménage','Sport','Travail'],Julia:['Autoroute','Réconfort','Rupture'],Simon:['Ménage','Rupture','Moral'],Yann:['Sport','Nostalgie','Fête'],Romain:['Ménage','Sexe','Travail'],Maxime:['Fête','Travail','Sexe']};
@@ -35,7 +35,7 @@ function beginQ(){
   }
   push();
 }
-function skip(){const p=G.phase;if(p==='count')return beginQ();if(p==='question')return endQ();if(p==='reveal')return after();if(p==='ranking')return startQ();}
+function skip(){const p=G.phase;if(p==='reveal')return after();if(p==='ranking')return startQ();}
 function answer(name,i){
   if(G.phase!=='question'||!G.players.has(name)||G.q.owner===name||G.ans.has(name)||!(i>=0&&i<4))return;
   G.ans.set(name,{i,t:Date.now()});
@@ -96,4 +96,5 @@ wss.on('connection',ws=>{
   ws.on('close',()=>push());
   ws.send(view(ws));
 });
+require('./songs')(app,{NAMES,A,TH,PIN,URL_});
 server.listen(PORT,()=>console.log(`\nTV (cet ordinateur) : http://localhost:${PORT}/tv.html\nTéléphones          : ${URL_}/play.html\n`));
