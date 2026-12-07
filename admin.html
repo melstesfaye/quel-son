@@ -2,7 +2,7 @@
 const pin=localStorage.apin||(localStorage.apin=prompt('Code admin ?')||'');
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 async function load(){const r=await fetch('/api/status?pin='+encodeURIComponent(pin)),j=await r.json();
- if(!r.ok){localStorage.removeItem('apin');document.getElementById('app').innerHTML='<p class=er>'+esc(j.err)+' — recharge la page.</p>';return}
+ if(!r.ok){if(r.status===403)localStorage.removeItem('apin');document.getElementById('app').innerHTML='<p class=er>'+esc(j.err)+' — recharge la page.</p>';return}
  const done=j.names.filter(x=>x.n===x.need),part=j.names.filter(x=>x.n>0&&x.n<x.need),none=j.names.filter(x=>x.n===0);
  document.getElementById('app').innerHTML=`<h1>📋 Suivi des sons</h1><div class=big>${done.length}/${j.names.length}</div><p>ont envoyé tous leurs sons</p>
  ${none.length?`<div class=warn>⏳ Rien reçu : <b>${none.map(x=>esc(x.name)).join(', ')}</b></div>`:''}

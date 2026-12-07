@@ -4,7 +4,7 @@ module.exports=(app,{NAMES,A,TH,PIN,URL_})=>{
   const CID=process.env.SPOTIFY_CLIENT_ID,SEC=process.env.SPOTIFY_CLIENT_SECRET,RED=URL_+'/spotify/callback';
   const UP=process.env.UPSTASH_REDIS_REST_URL,UT=process.env.UPSTASH_REDIS_REST_TOKEN,FILE=__dirname+'/data.json';
   let mem={};try{mem=JSON.parse(fs.readFileSync(FILE))}catch{}
-  const up=async cmd=>(await(await fetch(UP,{method:'POST',headers:{Authorization:'Bearer '+UT},body:JSON.stringify(cmd)})).json()).result;
+  const up=async cmd=>{const j=await(await fetch(UP,{method:'POST',headers:{Authorization:'Bearer '+UT},body:JSON.stringify(cmd)})).json();if(j.error)throw new Error('Stockage Upstash : '+j.error);return j.result};
   const kget=async k=>{if(UP){const r=await up(['GET',k]);return r?JSON.parse(r):null}return mem[k]??null};
   const kset=async(k,v)=>{if(UP)return up(['SET',k,JSON.stringify(v)]);mem[k]=v;fs.writeFileSync(FILE,JSON.stringify(mem))};
   const bad=(res,c,e)=>res.status(c).json({err:e});
@@ -67,8 +67,10 @@ module.exports=(app,{NAMES,A,TH,PIN,URL_})=>{
   // --- Suivi animateur (prénoms seulement, jamais les morceaux)
   app.get('/api/status',async(q,res)=>{
     if(q.query.pin!==PIN)return bad(res,403,'Code admin incorrect');
+    try{
     const names=await Promise.all(NAMES.map(async n=>{const r=await kget('ans:'+n);return{name:n,n:r?Object.keys(r.picks).length:0,need:A[n].length,bound:!!(r&&r.pid)}}));
-    res.json({names,spotify:!!(await kget('spotify:rt'))});
+    res.json({names,spotify:!!(await kget('spotify:rt')),store:UP?'Upstash':'fichier local'});
+    }catch(e){bad(res,500,e.message)}
   });
   app.post('/api/unbind',async(q,res)=>{
     const{pin,name}=q.body||{};if(pin!==PIN)return bad(res,403,'Code admin incorrect');
