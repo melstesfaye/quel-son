@@ -1,6 +1,6 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Qui a choisi ce son ?</title><link rel=stylesheet href=s.css>
 <style>.sm{font-size:16px!important;padding:6px 14px!important;opacity:.85}details{margin-top:18px;font-size:18px;opacity:.9}summary{cursor:pointer;opacity:.7}.cv{float:right;width:300px;height:300px;object-fit:cover;border-radius:18px;margin:0 0 16px 24px}.cvb{width:340px;height:340px;object-fit:cover;border-radius:20px;box-shadow:0 10px 40px #0008}.rv{display:flex;gap:32px;align-items:center;margin:10px 0}.song{font-size:46px;font-weight:800}.art{font-size:30px;opacity:.8}</style>
-<body class=tv><div class=top id=badge>MODE TEST</div><div id=app></div><script src=s.js></script><script>
+<body class=tv><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><div class=top id=badge>MODE TEST</div><div id=app></div><script src=s.js></script><script>
 conn(()=>send({t:'tv'}));
 setInterval(()=>fetch('/s.css').catch(()=>{}),240000);
 window.onerr=m=>alert(m);
@@ -45,6 +45,7 @@ async function diag(){let w='non disponible';try{await navigator.requestMediaKey
  setst(PST.split(' | ')[0]+' | Navigateur : '+((navigator.userAgent.match(/(Chrome|Firefox|Edg|Version)\/[\d.]+/)||['?'])[0])+' · Widevine : '+w+' · Lecteur : '+(DEV?'connecté':'non connecté'));}
 async function testSound(){if(!DEV)return setst('Sélectionne d\'abord un appareil (Réglages audio)');try{PL&&PL.activateElement&&PL.activateElement();needPin();const j=await(await fetch('/api/sample?pin='+encodeURIComponent(PINV))).json();await playTrack({uri:j.uri,pos:Math.min(40000,Math.max(0,j.dur-15000))});setTimeout(pauseTrack,8000);setst('🔊 Test en cours (8 s)…');}catch(e){setst('❌ '+e.message)}}
 function startGame(){if(S.mode==='real'&&!DEV)return alert('Sélectionne d\'abord l\'appareil de lecture (« Réglages audio » en bas de page).');if(S.mode==='real'&&!S.only&&!confirm('Lancer avec les morceaux de TOUS les joueurs ? (pour répéter seule, choisis « Répétition »)'))return;send({t:'start'})}
+let QRN;function drawQR(){const el=document.getElementById('qr');if(!el||!window.QRCode)return;const u=S.url+'?code='+S.code;if(!QRN||QRN.dataset.u!==u){QRN=document.createElement('div');QRN.dataset.u=u;new QRCode(QRN,{text:u,width:220,height:220});}el.appendChild(QRN)}
 const btn=(on,fn,l)=>`<button class="${on?'go':''}" onclick="${fn}">${l}</button>`;
 function render(){const s=S,a=document.getElementById('app'),real=s.mode==='real';let h='';
 document.getElementById('badge').style.display=real?'none':'block';
@@ -56,7 +57,7 @@ if(s.phase!==lastPh){if(s.phase!=='question'&&playing){playing=false;pauseTrack(
 if(s.phase==='end'&&endStep<0){endStep=0;[4000,8000,13000,18000].forEach((ms,k)=>setTimeout(()=>{if(S.phase!=='end')return;endStep=k+1;if(k<2)beep(k?660:520,.4);if(k===2){confetti();fan()}render()},ms))}
 if(s.phase==='lobby'){
  const miss=s.real.missing;
- h=`<h1>🎧 Qui a choisi ce son ?</h1><p>Sur ton téléphone : <b>${esc(s.url)}</b></p><div class=code>${s.code}</div>
+ h=`<h1>🎧 Qui a choisi ce son ?</h1><div style="display:flex;gap:40px;align-items:center;margin:10px 0"><div id=qr style="background:#fff;padding:12px;border-radius:14px;min-width:244px;min-height:244px"></div><div><p>Scanne le QR code<br>ou va sur <b>${esc(s.url)}</b><br>et saisis le code :</p><div class=code>${s.code}</div></div></div>
 <div class=chips>${s.players.map(p=>`<span class="${p.on?'':'off'}">${esc(p.name)}${p.bot?' 🤖':''}</span>`).join('')||'En attente des joueurs…'}</div>
 <p>Mode : ${btn(s.mode==='test',"send({t:'cfg',mode:'test'})",'Mode test')}${btn(real,"send({t:'cfg',mode:'real'})",'Vraie partie')}</p>
 ${real?`<p>Morceaux utilisés : ${btn(!s.only,"send({t:'cfg',only:null})",'Tous les joueurs')}${btn(s.only==='Mélanie',"send({t:'cfg',only:'Mélanie'})",'Répétition : ceux de Mélanie')}</p>
@@ -80,5 +81,5 @@ else if(s.phase==='ranking')h=`<h2>🏆 Classement après ${s.q.n} questions</h2
 else if(s.phase==='suspense')h=`<div style="text-align:center;margin-top:50px"><h1>🔥 Dernière ligne droite !</h1><h2>Plus que ${s.q.total-s.q.n} question${s.q.total-s.q.n>1?'s':''} avant le classement final…<br>Le classement est masqué : tout peut encore basculer ! 😈</h2>${nxt}</div>`;
 else{const L=s.players;h=`<h1>🏁 Classement final</h1>`+(endStep<1?`<h2 style="text-align:center;margin-top:60px">🥁 Et le podium est…</h2>`:pod(L,i=>endStep>=3-i))+(endStep>=4?rowsH(L,3,20)+`<button onclick="send({t:'reset'})">Nouvelle partie</button>`:'');}
 const keep=document.querySelector('details');
-a.innerHTML=h;tick();}
+a.innerHTML=h;if(s.phase==='lobby')drawQR();tick();}
 </script>

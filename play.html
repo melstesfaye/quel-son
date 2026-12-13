@@ -10,7 +10,7 @@ function ans(i){send({t:'answer',i});S.me.answer=i;render();}
 const ord=r=>r===1?'1er':r+'e';
 function form(){const taken=new Set(S.players.filter(p=>!p.bot).map(p=>p.name)),o=S.names.filter(n=>!taken.has(n)).map(n=>`<option>${n}</option>`).join(''),sel=document.getElementById('nm');
  if(sel){if(sel.dataset.o!==o){const v=sel.value;sel.innerHTML=o;sel.dataset.o=o;sel.value=v;}return;}
- document.getElementById('app').innerHTML=`<h1>🎧 Qui a choisi ce son ?</h1><p>Code de la partie</p><input id=cin maxlength=4 autocapitalize=characters placeholder=ABCD><p>Ton prénom</p><select id=nm>${o}</select><button class=go onclick=join()>Rejoindre</button><p id=er class=er></p>`;
+ document.getElementById('app').innerHTML=`<h1>🎧 Qui a choisi ce son ?</h1><p>Code de la partie</p><input id=cin maxlength=4 autocapitalize=characters placeholder=ABCD value="${(new URLSearchParams(location.search).get('code')||'').replace(/[^A-Za-z]/g,'').slice(0,4).toUpperCase()}"><p>Ton prénom</p><select id=nm>${o}</select><button class=go onclick=join()>Rejoindre</button><p id=er class=er></p>`;
  document.getElementById('nm').dataset.o=o;}
 function render(){const s=S,m=s.me,a=document.getElementById('app');if(s.phase!=='end')window.endAt=0;document.querySelector('.top').style.display=s.mode==='real'?'none':'block';if(!m)return form();let h='';
 if(s.phase==='lobby')h=`<h2>Salut ${esc(m.name)} 👋</h2><p>En attente du lancement… (${s.players.length} connectés)</p>`;
