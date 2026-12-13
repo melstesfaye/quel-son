@@ -76,4 +76,19 @@ module.exports=(app,{NAMES,A,TH,PIN,URL_})=>{
     const{pin,name}=q.body||{};if(pin!==PIN)return bad(res,403,'Code admin incorrect');
     const r=await kget('ans:'+name);if(r){r.pid=null;await kset('ans:'+name,r)}res.json({ok:true});
   });
+  app.get('/api/token',async(q,res)=>{if(q.query.pin!==PIN)return bad(res,403,'Code admin incorrect');try{res.json({token:await token()})}catch(e){bad(res,500,e.message)}});
+  app.get('/api/sample',async(q,res)=>{
+    if(q.query.pin!==PIN)return bad(res,403,'Code admin incorrect');
+    try{const r=await fetch('https://api.spotify.com/v1/search?type=track&limit=1&market=FR&q='+encodeURIComponent('Daft Punk One More Time'),{headers:{Authorization:'Bearer '+await token()}});
+      const t=(await r.json()).tracks?.items?.[0];if(!t)return bad(res,404,'Aucun morceau de test');res.json({uri:t.uri,dur:t.duration_ms});}catch(e){bad(res,500,e.message)}
+  });
+  app.get('/api/check',async(q,res)=>{
+    if(q.query.pin!==PIN)return bad(res,403,'Code admin incorrect');
+    try{const t=await token(),out=[];
+      for(const n of NAMES){const r=await kget('ans:'+n);let nb=0,tot=0;
+        for(const p of Object.values((r&&r.picks)||{})){tot++;const x=await fetch('https://api.spotify.com/v1/tracks/'+p.id+'?market=FR',{headers:{Authorization:'Bearer '+t}});if(!x.ok){nb++;continue}const j=await x.json();if(j.is_playable===false)nb++;}
+        out.push({name:n,tot,bad:nb});}
+      res.json(out);}catch(e){bad(res,500,e.message)}
+  });
+  return{kget};
 };
