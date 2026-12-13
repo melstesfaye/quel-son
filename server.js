@@ -13,15 +13,27 @@ const A={Théodule:['Ménage','Nostalgie','Sexe'],Mélanie:['Autoroute','Travail
 const SONGS=["Dancing Queen — ABBA","Billie Jean — Michael Jackson","Bohemian Rhapsody — Queen","Smells Like Teen Spirit — Nirvana","Rolling in the Deep — Adele","Uptown Funk — Bruno Mars","Lose Yourself — Eminem","Hotel California — Eagles","Wonderwall — Oasis","Stayin' Alive — Bee Gees","Alors on danse — Stromae","Les Lacs du Connemara — Michel Sardou","La Bohème — Charles Aznavour","Despacito — Luis Fonsi","Shape of You — Ed Sheeran","Blinding Lights — The Weeknd","Get Lucky — Daft Punk","One More Time — Daft Punk","Take On Me — a-ha","Livin' on a Prayer — Bon Jovi","Don't Stop Believin' — Journey","Mr. Brightside — The Killers","Seven Nation Army — The White Stripes","Back in Black — AC/DC","Africa — Toto","Je veux — ZAZ","Foule sentimentale — Alain Souchon","Aïcha — Khaled","Djadja — Aya Nakamura","Hello — Adele","Someone Like You — Adele","Halo — Beyoncé","Sweet Child O' Mine — Guns N' Roses","Poker Face — Lady Gaga"];
 const sh=a=>a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
 const mkcode=()=>Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random()*24|0]).join('');
-let G;
-function reset(){if(G)clearTimeout(G.to);G={code:mkcode(),phase:'lobby',timer:30,per:3,dur:1000,players:new Map(),qs:[],i:-1,q:null,ans:new Map(),endsAt:0,reveal:null,to:null};}
+let G,store;
+function reset(){if(G)clearTimeout(G.to);G={code:mkcode(),phase:'lobby',timer:30,per:3,dur:1000,mode:(G&&G.mode)||'test',real:{missing:[],c2:0,c3:0},data:{},only:null,players:new Map(),qs:[],i:-1,q:null,ans:new Map(),endsAt:0,reveal:null,to:null};}
 reset();
 function ph(p,sec,fn){clearTimeout(G.to);G.phase=p;G.dur=sec*1000;G.endsAt=Date.now()+G.dur;G.to=setTimeout(fn,G.dur+(p==='question'?400:0));}
+async function refreshReal(){const data={},missing=[];let c2=0,c3=0;
+  for(const n of (G.only?[G.only]:NAMES)){const r=await store.kget('ans:'+n),P=(r&&r.picks)||{};data[n]=P;const k=A[n].filter(t=>P[t]).length;if(k<A[n].length)missing.push({name:n,n:k,need:A[n].length});c3+=k;c2+=Math.min(2,k);}
+  G.data=data;G.real={missing,c2,c3};}
 function build(){
   let sel;
-  if(G.per===3)sel=NAMES.flatMap(n=>A[n].map(t=>({owner:n,theme:t})));
-  else for(let k=0;k<500;k++){sel=NAMES.flatMap(n=>sh(A[n]).slice(0,2).map(t=>({owner:n,theme:t})));if(new Set(sel.map(q=>q.theme)).size===10)break;}
-  const s=sh(SONGS);G.qs=sh(sel).map((q,k)=>({...q,song:s[k%s.length]}));G.i=-1;
+  if(G.mode==='real'){
+    const L=G.only?[G.only]:NAMES,P=G.data,av=n=>A[n].filter(t=>P[n]&&P[n][t]),all=new Set(L.flatMap(av)).size;
+    const mk=(n,t)=>({owner:n,theme:t,pick:P[n][t],song:P[n][t].title+' — '+P[n][t].artist,cover:P[n][t].cover});
+    if(G.per===3)sel=L.flatMap(n=>av(n).map(t=>mk(n,t)));
+    else for(let k=0;k<500;k++){sel=L.flatMap(n=>sh(av(n)).slice(0,2).map(t=>mk(n,t)));if(new Set(sel.map(q=>q.theme)).size===all)break;}
+    G.qs=sh(sel);
+  }else{
+    if(G.per===3)sel=NAMES.flatMap(n=>A[n].map(t=>({owner:n,theme:t})));
+    else for(let k=0;k<500;k++){sel=NAMES.flatMap(n=>sh(A[n]).slice(0,2).map(t=>({owner:n,theme:t})));if(new Set(sel.map(q=>q.theme)).size===10)break;}
+    const s=sh(SONGS);G.qs=sh(sel).map((q,k)=>({...q,song:s[k%s.length]}));
+  }
+  G.i=-1;
 }
 function startQ(){
   G.i++;const q=G.qs[G.i];
@@ -51,7 +63,7 @@ function endQ(){
   const rows=[...G.players.keys()].filter(n=>n!==q.owner).map(n=>{
     const r=ok.indexOf(n),pts=r<0?0:r===0?3:r===1?2:1;G.players.get(n).score+=pts;
     return{name:n,pts,ok:r>=0,answered:G.ans.has(n)};}).sort((a,b)=>b.pts-a.pts);
-  G.reveal={owner:q.owner,song:q.song,rows};ph('reveal',REVEAL_S,after);push();
+  G.reveal={owner:q.owner,song:q.song,cover:q.cover||'',rows};ph('reveal',REVEAL_S,after);push();
 }
 function after(){
   clearTimeout(G.to);const n=G.i+1;
@@ -65,14 +77,16 @@ function view(ws){
   let me=null;
   if(ws.name&&G.players.has(ws.name)){const a=G.ans.get(ws.name);
     me={name:ws.name,excluded:G.phase==='question'&&G.q.owner===ws.name,answer:a?a.i:null,score:G.players.get(ws.name).score,rank:L.findIndex(p=>p.name===ws.name)+1};}
-  return JSON.stringify({now:Date.now(),phase:G.phase,code:G.code,url:URL_+'/play.html',timer:G.timer,per:G.per,dur:G.dur,revealS:REVEAL_S,rankS:RANK_S,adm:!!ws.adm,names:NAMES,players:L,q,endsAt:G.endsAt,reveal:G.reveal,me,answered:G.ans.size,need:G.q?need():0});
+  let track=null;
+  if(ws.tv&&G.phase==='question'&&G.q.pick){const p=G.q.pick;let st=p.start!=null?p.start*1000:Math.floor(p.dur*.35);if(st+G.timer*1000>p.dur)st=Math.max(0,p.dur-G.timer*1000-1000);track={uri:p.uri,pos:st};}
+  return JSON.stringify({track,only:G.only,mode:G.mode,real:G.real,now:Date.now(),phase:G.phase,code:G.code,url:URL_+'/play.html',timer:G.timer,per:G.per,dur:G.dur,revealS:REVEAL_S,rankS:RANK_S,adm:!!ws.adm,names:NAMES,players:L,q,endsAt:G.endsAt,reveal:G.reveal,me,answered:G.ans.size,need:G.q?need():0});
 }
 const push=()=>wss.clients.forEach(c=>c.readyState===1&&c.send(view(c)));
 wss.on('connection',ws=>{
-  ws.on('message',raw=>{
+  ws.on('message',async raw=>{try{
     let m;try{m=JSON.parse(raw)}catch{return}
     const err=e=>ws.send(JSON.stringify({err:e}));
-    if(m.t==='tv')ws.tv=true;
+    if(m.t==='tv'){ws.tv=true;if(G.mode==='real')await refreshReal();}
     else if(m.t==='join'){
       if(String(m.code).toUpperCase()!==G.code)return err('Code incorrect');
       if(!NAMES.includes(m.name))return err('Prénom inconnu');
@@ -87,16 +101,18 @@ wss.on('connection',ws=>{
     else if(m.t==='adm'){if(m.pin!==PIN)return err('Code admin incorrect');ws.adm=true;}
     else if(m.t==='skip'&&(ws.tv||ws.adm))return skip();
     else if(ws.tv){
-      if(m.t==='cfg'&&G.phase==='lobby'){if([20,30,45].includes(m.timer))G.timer=m.timer;if([2,3].includes(m.per))G.per=m.per;}
+      if(m.t==='cfg'&&G.phase==='lobby'){if('only' in m){G.only=NAMES.includes(m.only)?m.only:null;if(G.mode==='real')await refreshReal();}
+      if(['test','real'].includes(m.mode)){G.mode=m.mode;if(m.mode==='real')await refreshReal();}if([20,30,45].includes(m.timer))G.timer=m.timer;if([2,3].includes(m.per))G.per=m.per;}
+      else if(m.t==='refresh'&&G.mode==='real')await refreshReal();
       else if(m.t==='bots'&&G.phase==='lobby')NAMES.forEach(n=>!G.players.has(n)&&G.players.set(n,{name:n,bot:true,score:0}));
-      else if(m.t==='start'&&G.phase==='lobby'&&G.players.size){build();G.phase='rules';}
+      else if(m.t==='start'&&G.phase==='lobby'&&G.players.size){if(G.mode==='real')await refreshReal();build();if(!G.qs.length)return err('Aucun morceau enregistré');G.phase='rules';}
       else if(m.t==='go'&&G.phase==='rules')return startQ();
-      else if(m.t==='reset')reset();
+      else if(m.t==='reset'){reset();if(G.mode==='real')await refreshReal();}
     }
-    push();
+    push();}catch(e){console.error(e)}
   });
   ws.on('close',()=>push());
   ws.send(view(ws));
 });
-require('./songs')(app,{NAMES,A,TH,PIN,URL_});
+store=require('./songs')(app,{NAMES,A,TH,PIN,URL_});
 server.listen(PORT,()=>console.log(`\nTV (cet ordinateur) : http://localhost:${PORT}/tv.html\nTéléphones          : ${URL_}/play.html\n`));
