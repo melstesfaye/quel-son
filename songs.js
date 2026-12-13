@@ -43,7 +43,7 @@ module.exports=(app,{NAMES,A,TH,PIN,URL_})=>{
       const r=await fetch('https://api.spotify.com/v1/search?type=track&limit=10&market=FR&q='+encodeURIComponent(s),{headers:{Authorization:'Bearer '+await token()}});
       if(!r.ok)return bad(res,502,'Recherche Spotify indisponible ('+r.status+')');
       const j=await r.json();
-      res.json((j.tracks?.items||[]).map(t=>({id:t.id,uri:t.uri,title:t.name,artist:t.artists.map(a=>a.name).join(', '),album:t.album.name,year:(t.album.release_date||'').slice(0,4),cover:(t.album.images.slice(-1)[0]||{}).url||'',dur:t.duration_ms})));
+      res.json((j.tracks?.items||[]).map(t=>({id:t.id,uri:t.uri,title:t.name,artist:t.artists.map(a=>a.name).join(', '),album:t.album.name,year:(t.album.release_date||'').slice(0,4),cover:(t.album.images.slice(-1)[0]||{}).url||'',big:(t.album.images[0]||{}).url||'',dur:t.duration_ms})));
     }catch(e){bad(res,500,e.message)}
   });
   app.get('/api/me',async(q,res)=>{
@@ -59,8 +59,8 @@ module.exports=(app,{NAMES,A,TH,PIN,URL_})=>{
       const r=(await kget('ans:'+name))||{pid:null,picks:{}};
       if(r.pid&&r.pid!==pid)return bad(res,403,'Ce prénom est utilisé sur un autre appareil');
       let st=null;const m=String(start||'').match(/^(\d{1,2}):(\d{2})$/);if(m)st=+m[1]*60+ +m[2];
-      const{id,uri,title,artist,cover,dur}=track;
-      r.pid=pid;r.picks[theme]={id,uri,title,artist,cover,dur,start:st};
+      const{id,uri,title,artist,cover,dur,big}=track;
+      r.pid=pid;r.picks[theme]={id,uri,title,artist,cover:big||cover,dur,start:st};
       await kset('ans:'+name,r);res.json({ok:true,pick:r.picks[theme]});
     }catch(e){bad(res,500,e.message)}
   });

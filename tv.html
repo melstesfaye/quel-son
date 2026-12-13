@@ -1,71 +1,84 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Qui a choisi ce son ?</title><link rel=stylesheet href=s.css>
+<style>.sm{font-size:16px!important;padding:6px 14px!important;opacity:.85}details{margin-top:18px;font-size:18px;opacity:.9}summary{cursor:pointer;opacity:.7}.cv{float:right;width:300px;height:300px;object-fit:cover;border-radius:18px;margin:0 0 16px 24px}.cvb{width:340px;height:340px;object-fit:cover;border-radius:20px;box-shadow:0 10px 40px #0008}.rv{display:flex;gap:32px;align-items:center;margin:10px 0}.song{font-size:46px;font-weight:800}.art{font-size:30px;opacity:.8}</style>
 <body class=tv><div class=top id=badge>MODE TEST</div><div id=app></div><script src=s.js></script><script>
 conn(()=>send({t:'tv'}));
 setInterval(()=>fetch('/s.css').catch(()=>{}),240000);
 window.onerr=m=>alert(m);
-let AC,lastN=-1,lastQ=-1,PL,DEV,PINV,PST='Lecture Spotify non activée',lastPlay=-1,playing=false;
+let AC,lastN=-1,lastQ=-1,lastPh='',PL,DEV,PINV,PST='Aucun appareil de lecture sélectionné',lastPlay=-1,playing=false,XFER=false,DEVS=[],EXT=false,OPEN=false,autoTried=false,endStep=-1;
 function unlock(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();}
 document.addEventListener('click',()=>{unlock();PL&&PL.activateElement&&PL.activateElement()});
 function beep(f,d=.18){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.25,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.start();o.stop(AC.currentTime+d);}
+const fan=()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.35),i*160));
+function confetti(){const c=document.createElement('canvas');c.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:99';c.width=innerWidth;c.height=innerHeight;document.body.appendChild(c);const x=c.getContext('2d'),P=Array.from({length:240},()=>({x:Math.random()*c.width,y:-Math.random()*c.height,r:4+Math.random()*6,v:2+Math.random()*4,w:Math.random()*2-1,h:Math.random()*360}));let t=0;(function f(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.y+=p.v;p.x+=p.w+Math.sin(p.y/30);x.fillStyle='hsl('+p.h+',90%,60%)';x.fillRect(p.x,p.y,p.r,p.r*1.6)});if(++t<460)requestAnimationFrame(f);else c.remove()})()}
 window.onCount=n=>{if(n!==lastN){lastN=n;if(n>0)beep(n<=3?700:480)}};
-document.onkeydown=e=>{if(['n','N',' ','ArrowRight'].includes(e.key)){e.preventDefault();send({t:'skip'})}};
+document.onkeydown=e=>{if(['n','N',' ','ArrowRight'].includes(e.key)){e.preventDefault();send({t:'skip'})}if(e.key==='p'||e.key==='P')replay()};
 const nq=(s,p)=>s.mode==='real'?s.real['c'+p]:p*11;
 const est=(s,p)=>{const n=nq(s,p);return Math.round((n*(5+s.timer+s.revealS)+Math.floor(n/3)*s.rankS)/60)};
 const nxt=`<p>Suite dans <b id=cd></b> s &nbsp; <button onclick="send({t:'skip'})">⏭ Passer</button></p>`;
-const pod=l=>`<div class=pod>`+[1,0,2].map(i=>l[i]?`<div class="pl p${i}"><div>${esc(l[i].name)}</div><div class=blk>${['🥇','🥈','🥉'][i]}<br>${l[i].score}</div></div>`:'').join('')+`</div>`;
+const medal=['🥇','🥈','🥉'];
+const pod=(l,show)=>`<div class=pod>`+[1,0,2].map(i=>{const ok=show?show(i):true;return l[i]?`<div class="pl p${i}"><div>${ok?esc(l[i].name):'?'}</div><div class=blk>${medal[i]}<br>${ok?l[i].score:'?'}</div></div>`:''}).join('')+`</div>`;
 const setst=t=>{PST=t;const e=document.getElementById('pst');if(e)e.textContent=t};
 const tokenP=()=>fetch('/api/token?pin='+encodeURIComponent(PINV)).then(r=>r.json()).then(j=>{if(!j.token)throw new Error(j.err||'jeton absent');return j.token});
+const needPin=()=>{PINV=PINV||localStorage.apin||(localStorage.apin=prompt('Code admin ?')||'')};
 async function initPlayer(){
-  PINV=localStorage.apin||(localStorage.apin=prompt('Code admin ?')||'');unlock();setst('Connexion à Spotify…');
+  needPin();unlock();setst('Connexion à Spotify…');
   await new Promise(r=>{window.onSpotifyWebPlaybackSDKReady=r;const s=document.createElement('script');s.src='https://sdk.scdn.co/spotify-player.js';document.head.appendChild(s)});
   PL=new Spotify.Player({name:'Quel son (TV)',getOAuthToken:cb=>tokenP().then(cb).catch(e=>setst('Erreur jeton : '+e.message)),volume:.9});
   PL.addListener('ready',e=>{if(EXT)return;DEV=e.device_id;setst('✅ Lecture Spotify prête')});
   PL.addListener('not_ready',()=>{if(EXT)return;DEV=null;setst('⚠️ Lecteur déconnecté')});
   ['initialization_error','authentication_error','account_error','playback_error'].forEach(k=>PL.addListener(k,e=>{if(EXT)return;setst('❌ '+k+' : '+e.message);if(k==='playback_error')diag()}));
-  PL.addListener('autoplay_failed',()=>setst('⚠️ Autoplay bloqué par Chrome : clique n\'importe où sur la page puis réessaie'));
-  PL.addListener('player_state_changed',s=>{if(s)console.log('état',s.paused?'pause':'lecture',s.position,s.track_window.current_track&&s.track_window.current_track.name)});
   PL.connect();
 }
-let XFER=false,DEVS=[],EXT=false;
-async function listDevices(){PINV=PINV||localStorage.apin||(localStorage.apin=prompt('Code admin ?')||'');try{const tok=await tokenP();const j=await(await fetch('https://api.spotify.com/v1/me/player/devices',{headers:{Authorization:'Bearer '+tok}})).json();DEVS=(j.devices||[]).filter(d=>d.name!=='Quel son (TV)');setst(DEVS.length?'Choisis l\'appareil qui jouera la musique :':'Aucun appareil trouvé : ouvre l\'appli Spotify sur ce Mac, lance un morceau 2 secondes, mets pause, puis réessaie.');render();}catch(e){setst('❌ '+e.message)}}
-function useDev(i){const d=DEVS[i];if(PL){try{PL.disconnect()}catch(e){}PL=null}DEV=d.id;EXT=true;DEVS=[];setst('✅ Lecture via '+d.name+' (appli Spotify)');render();}
+async function devices(){const tok=await tokenP();const j=await(await fetch('https://api.spotify.com/v1/me/player/devices',{headers:{Authorization:'Bearer '+tok}})).json();return(j.devices||[]).filter(d=>d.name!=='Quel son (TV)')}
+async function listDevices(){needPin();try{DEVS=await devices();setst(DEVS.length?'Choisis l\'appareil qui jouera la musique :':'Aucun appareil trouvé : ouvre l\'appli Spotify sur ce Mac, lance un morceau 2 secondes, mets pause, puis réessaie.');render();}catch(e){setst('❌ '+e.message)}}
+function useDev(i){const d=DEVS[i];if(PL){try{PL.disconnect()}catch(e){}PL=null}DEV=d.id;EXT=true;DEVS=[];localStorage.devname=d.name;setst('✅ Lecture via '+d.name);render();}
+async function autoDev(){autoTried=true;if(!localStorage.apin||!localStorage.devname)return;PINV=localStorage.apin;try{const d=(await devices()).find(x=>x.name===localStorage.devname);if(d){DEV=d.id;EXT=true;setst('✅ Lecture via '+d.name);render();}else setst('Appareil introuvable : ouvre l\'appli Spotify sur le Mac, puis « Réglages audio ».')}catch(e){}}
 async function pauseTrack(){try{if(EXT){const tok=await tokenP();await fetch('https://api.spotify.com/v1/me/player/pause?device_id='+DEV,{method:'PUT',headers:{Authorization:'Bearer '+tok}});}else PL&&PL.pause();}catch(e){}}
 async function playTrack(t){
   const tok=await tokenP(),H={Authorization:'Bearer '+tok,'Content-Type':'application/json'};
-  if(!XFER&&!EXT){const x=await fetch('https://api.spotify.com/v1/me/player',{method:'PUT',headers:H,body:JSON.stringify({device_ids:[DEV],play:false})});XFER=true;await new Promise(r=>setTimeout(r,800));if(!x.ok&&x.status!==202&&x.status!==204)console.warn('transfert',x.status);}
+  if(!XFER&&!EXT){await fetch('https://api.spotify.com/v1/me/player',{method:'PUT',headers:H,body:JSON.stringify({device_ids:[DEV],play:false})});XFER=true;await new Promise(r=>setTimeout(r,800));}
   const r=await fetch('https://api.spotify.com/v1/me/player/play?device_id='+DEV,{method:'PUT',headers:H,body:JSON.stringify({uris:[t.uri],position_ms:t.pos})});
   if(!r.ok){let b='';try{b=(await r.json()).error.message}catch{}setst('❌ Lecture refusée ('+r.status+') '+b)}
 }
-async function diag(){let me='';try{const tok=await tokenP();const j=await(await fetch('https://api.spotify.com/v1/me',{headers:{Authorization:'Bearer '+tok}})).json();me=' · Compte : '+(j.product||'non communiqué')+' / '+(j.country||'non communiqué');}catch(e){}
- let w='non disponible';try{await navigator.requestMediaKeySystemAccess('com.widevine.alpha',[{initDataTypes:['cenc'],audioCapabilities:[{contentType:'audio/mp4;codecs="mp4a.40.2"'}]}]);w='OK'}catch(e){w='❌ '+e.message}
- setst(PST.split(' | ')[0]+' | Navigateur : '+((navigator.userAgent.match(/(Chrome|Firefox|Edg|Version)\/[\d.]+/)||['?'])[0])+' · Widevine (DRM) : '+w+' · Lecteur Spotify : '+(DEV?'connecté':'non connecté')+me);}
-async function testSound(){if(!DEV)return setst('Active d\'abord la lecture');try{PL&&PL.activateElement&&PL.activateElement();const j=await(await fetch('/api/sample?pin='+encodeURIComponent(PINV))).json();await playTrack({uri:j.uri,pos:Math.min(40000,Math.max(0,j.dur-15000))});setTimeout(pauseTrack,8000);setst('🔊 Test en cours (8 s)… tu dois entendre de la musique');}catch(e){setst('❌ '+e.message)}}
-function startGame(){if(S.mode==='real'&&!S.only&&!confirm('Lancer avec les morceaux de TOUS les joueurs ? (pour répéter seule, choisis « Répétition »)'))return;if(S.mode==='real'&&!DEV)return alert('Active d\'abord la lecture Spotify (bouton ci-dessus).');send({t:'start'})}
+function replay(){if(S&&S.phase==='reveal'&&S.track&&DEV){playing=true;playTrack(S.track).catch(e=>setst('❌ '+e.message))}}
+async function diag(){let w='non disponible';try{await navigator.requestMediaKeySystemAccess('com.widevine.alpha',[{initDataTypes:['cenc'],audioCapabilities:[{contentType:'audio/mp4;codecs="mp4a.40.2"'}]}]);w='OK'}catch(e){w='❌ '+e.message}
+ setst(PST.split(' | ')[0]+' | Navigateur : '+((navigator.userAgent.match(/(Chrome|Firefox|Edg|Version)\/[\d.]+/)||['?'])[0])+' · Widevine : '+w+' · Lecteur : '+(DEV?'connecté':'non connecté'));}
+async function testSound(){if(!DEV)return setst('Sélectionne d\'abord un appareil (Réglages audio)');try{PL&&PL.activateElement&&PL.activateElement();needPin();const j=await(await fetch('/api/sample?pin='+encodeURIComponent(PINV))).json();await playTrack({uri:j.uri,pos:Math.min(40000,Math.max(0,j.dur-15000))});setTimeout(pauseTrack,8000);setst('🔊 Test en cours (8 s)…');}catch(e){setst('❌ '+e.message)}}
+function startGame(){if(S.mode==='real'&&!DEV)return alert('Sélectionne d\'abord l\'appareil de lecture (« Réglages audio » en bas de page).');if(S.mode==='real'&&!S.only&&!confirm('Lancer avec les morceaux de TOUS les joueurs ? (pour répéter seule, choisis « Répétition »)'))return;send({t:'start'})}
+const btn=(on,fn,l)=>`<button class="${on?'go':''}" onclick="${fn}">${l}</button>`;
 function render(){const s=S,a=document.getElementById('app'),real=s.mode==='real';let h='';
 document.getElementById('badge').style.display=real?'none':'block';
-if(s.phase!=='count')lastN=-1;if(s.phase==='lobby')lastQ=lastPlay=-1;
+if(real&&!DEV&&!autoTried)autoDev();
+if(s.phase!=='count')lastN=-1;if(s.phase==='lobby'){lastQ=lastPlay=-1;endStep=-1}
 if(s.phase==='question'&&s.q.n!==lastQ){lastQ=s.q.n;beep(1000,.5);}
 if(s.phase==='question'&&s.track&&DEV&&s.q.n!==lastPlay){lastPlay=s.q.n;playing=true;playTrack(s.track).catch(e=>setst('❌ '+e.message));}
-if(s.phase!=='question'&&playing){playing=false;pauseTrack();}
+if(s.phase!==lastPh){if(s.phase!=='question'&&playing){playing=false;pauseTrack();}lastPh=s.phase}
+if(s.phase==='end'&&endStep<0){endStep=0;[4000,8000,13000,18000].forEach((ms,k)=>setTimeout(()=>{if(S.phase!=='end')return;endStep=k+1;if(k<2)beep(k?660:520,.4);if(k===2){confetti();fan()}render()},ms))}
 if(s.phase==='lobby'){
  const miss=s.real.missing;
  h=`<h1>🎧 Qui a choisi ce son ?</h1><p>Sur ton téléphone : <b>${esc(s.url)}</b></p><div class=code>${s.code}</div>
 <div class=chips>${s.players.map(p=>`<span class="${p.on?'':'off'}">${esc(p.name)}${p.bot?' 🤖':''}</span>`).join('')||'En attente des joueurs…'}</div>
-<p>Mode : ${[['test','Mode test'],['real','Vraie partie']].map(([k,l])=>`<button class="${s.mode===k?'go':''}" onclick="send({t:'cfg',mode:'${k}'})">${l}</button>`).join('')}</p>
-${real?`<div class=warn style="font-size:22px">${miss.length?'⚠️ Morceaux manquants : '+miss.map(x=>esc(x.name)+' ('+x.n+'/'+x.need+')').join(', '):'✅ Tous les morceaux sont enregistrés'} <button onclick="send({t:'refresh'})">🔄</button></div>
-<p>Morceaux utilisés : ${[[null,'Tous les joueurs (vraie soirée)'],['Mélanie','Répétition : seulement ceux de Mélanie']].map(([k,l])=>`<button class="${s.only===k?'go':''}" onclick="send({t:'cfg',only:${k?`'${k}'`:'null'}})">${l}</button>`).join('')}</p>
-<p><span id=pst>${PST}</span><br><button onclick="initPlayer()">🔊 Activer la lecture Spotify</button><button onclick="testSound()">🎚️ Tester le son</button><button onclick="diag()">🩺 Diagnostic</button><button onclick="listDevices()">🖥️ Secours : appli Spotify du Mac</button>${DEVS.map((d,i)=>`<button class=go onclick="useDev(${i})">${esc(d.name)} (${esc(d.type)})</button>`).join('')}</p>`:''}
-<p>Temps de réponse : ${[20,30,45].map(t=>`<button class="${s.timer===t?'go':''}" onclick="send({t:'cfg',timer:${t}})">${t} s</button>`).join('')}</p>
-<p>Nombre de questions : ${[2,3].map(p=>`<button class="${s.per===p?'go':''}" onclick="send({t:'cfg',per:${p}})">${p} titres/pers. · ${nq(s,p)} questions · ≈ ${est(s,p)} min</button>`).join('')}</p>
-<p style="opacity:.5;font-size:16px">Durée maximale estimée (récaps non skippés, tout le monde prend tout son temps) : en pratique, un peu moins.</p>
-<button onclick="send({t:'bots'})">🤖 Compléter avec des bots (répétition)</button><button class=go onclick="startGame()">Lancer</button>`;}
+<p>Mode : ${btn(s.mode==='test',"send({t:'cfg',mode:'test'})",'Mode test')}${btn(real,"send({t:'cfg',mode:'real'})",'Vraie partie')}</p>
+${real?`<p>Morceaux utilisés : ${btn(!s.only,"send({t:'cfg',only:null})",'Tous les joueurs')}${btn(s.only==='Mélanie',"send({t:'cfg',only:'Mélanie'})",'Répétition : ceux de Mélanie')}</p>
+<div class=warn style="font-size:22px">${miss.length?'⚠️ Morceaux manquants : '+miss.map(x=>esc(x.name)+' ('+x.n+'/'+x.need+')').join(', '):'✅ Tous les morceaux sont enregistrés'} <button class=sm onclick="send({t:'refresh'})">🔄</button></div>`:''}
+<p>Délai pour répondre / durée de l'extrait : ${[20,30,45,60].map(t=>btn(s.timer===t,`send({t:'cfg',timer:${t}})`,t+' s')).join('')}</p>
+<p>Nombre de questions : ${[2,3].map(p=>btn(s.per===p,`send({t:'cfg',per:${p}})`,`${p} titres/pers. · ${nq(s,p)} questions · ≈ ${est(s,p)} min`)).join('')}</p>
+<p>Cover de l'album pendant la question (indice) : ${btn(s.cover,"send({t:'cfg',cover:true})",'Oui')}${btn(!s.cover,"send({t:'cfg',cover:false})",'Non')}</p>
+<p style="opacity:.5;font-size:16px">Durées maximales estimées (récaps non skippés, tout le monde prend tout son temps) : en pratique, un peu moins.</p>
+<button onclick="send({t:'bots'})">🤖 Compléter avec des bots (répétition)</button><button class=go onclick="startGame()">Lancer</button>
+${real?`<p style="font-size:18px;opacity:.8"><span id=pst>${PST}</span> <button class=sm onclick="testSound()">🎚️ Tester le son</button></p>
+<details ${(OPEN||!DEV)?'open':''} ontoggle="if(DEV)OPEN=this.open"><summary>🔧 Réglages audio</summary>
+<p><button class=sm onclick="listDevices()">🖥️ Chercher l'appli Spotify du Mac</button>${DEVS.map((d,i)=>`<button class="sm go" onclick="useDev(${i})">${esc(d.name)} (${esc(d.type)})</button>`).join('')}</p>
+<p><button class=sm onclick="initPlayer()">Lecteur dans Chrome (non recommandé)</button><button class=sm onclick="diag()">🩺 Diagnostic</button></p></details>`:''}`;}
 else if(s.phase==='rules')h=rules(s.timer)+`<button class=go onclick="send({t:'go'})">C'est parti !</button>`;
 else if(s.phase==='count')h=`<div style="text-align:center"><h2>Question ${s.q.n}/${s.q.total}</h2><div class=big style="font-size:240px" id=cd></div><h2>Prêts ? 🎧</h2></div>`;
-else if(s.phase==='question'){const q=s.q;h=prog(q)+`<span class=badge>${q.theme}</span><h2>${esc(q.text)}</h2><div class=eq>${real?(DEV?'🎵 Écoute bien… qui a choisi ce morceau ?':'⚠️ Lecture Spotify non activée'):'🎵 Lecture simulée (mode test) — qui a choisi ce morceau ?'}</div>
+else if(s.phase==='question'){const q=s.q;h=prog(q)+`${q.cover?`<img class=cv src="${esc(q.cover)}">`:''}<span class=badge>${q.theme}</span><h2>${esc(q.text)}</h2><div class=eq>${real?(DEV?'🎵 Écoute bien… qui a choisi ce morceau ?':'⚠️ Aucun appareil de lecture sélectionné'):'🎵 Lecture simulée (mode test) — qui a choisi ce morceau ?'}</div>
 <div class=choices>${q.choices.map(c=>`<div class=choice>${esc(c)}</div>`).join('')}</div>
 <p><b id=cd></b> s · ${s.answered}/${s.need} ont répondu</p><div class=b1><div id=bar></div></div>`;}
-else if(s.phase==='reveal'){const r=s.reveal;h=`${prog(s.q)}${r.cover?`<img src="${esc(r.cover)}" style="width:130px;border-radius:12px;float:right">`:''}<h2>C'était à <span class=hl>${esc(r.owner)}</span> !</h2><div class=eq>🎵 ${esc(r.song)}</div>`+r.rows.map(x=>`<div class=row><span>${x.ok?'✅':x.answered?'❌':'⏱️'} ${esc(x.name)}</span><em>${x.pts?'+'+x.pts:'0'}</em></div>`).join('')+`<div class=row style="opacity:.6"><span>🎵 ${esc(r.owner)} (son morceau)</span><em>—</em></div>`+nxt;}
+else if(s.phase==='reveal'){const r=s.reveal,[ti,...ar]=r.song.split(' — ');h=`${prog(s.q)}<div class=rv>${r.cover?`<img class=cvb src="${esc(r.cover)}">`:''}<div><h2>C'était à <span class=hl>${esc(r.owner)}</span> !</h2><div class=song>🎵 ${esc(ti)}</div><div class=art>${esc(ar.join(' — '))}</div>${s.track?`<button onclick="replay()">▶ Réécouter (touche P)</button>`:''}</div></div>`+r.rows.map(x=>`<div class=row><span>${x.ok?'✅':x.answered?'❌':'⏱️'} ${esc(x.name)}</span><em>${x.pts?'+'+x.pts:'0'}</em></div>`).join('')+`<div class=row style="opacity:.6"><span>🎵 ${esc(r.owner)} (son morceau)</span><em>—</em></div>`+nxt;}
 else if(s.phase==='ranking')h=`<h2>🏆 Classement après ${s.q.n} questions</h2>${pod(s.players)}${rowsH(s.players,3,5)}`+nxt;
-else h=`<h1>🏁 Classement final</h1>${pod(s.players)}${rowsH(s.players,3,20)}<button onclick="send({t:'reset'})">Nouvelle partie</button>`;
+else if(s.phase==='suspense')h=`<div style="text-align:center;margin-top:50px"><h1>🔥 Dernière ligne droite !</h1><h2>Plus que ${s.q.total-s.q.n} question${s.q.total-s.q.n>1?'s':''} avant le classement final…<br>Le classement est masqué : tout peut encore basculer ! 😈</h2>${nxt}</div>`;
+else{const L=s.players;h=`<h1>🏁 Classement final</h1>`+(endStep<1?`<h2 style="text-align:center;margin-top:60px">🥁 Et le podium est…</h2>`:pod(L,i=>endStep>=3-i))+(endStep>=4?rowsH(L,3,20)+`<button onclick="send({t:'reset'})">Nouvelle partie</button>`:'');}
+const keep=document.querySelector('details');
 a.innerHTML=h;tick();}
 </script>
