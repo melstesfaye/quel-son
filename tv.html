@@ -21,10 +21,20 @@ async function initPlayer(){
   PL=new Spotify.Player({name:'Quel son (TV)',getOAuthToken:cb=>tokenP().then(cb).catch(e=>setst('Erreur jeton : '+e.message)),volume:.9});
   PL.addListener('ready',e=>{DEV=e.device_id;setst('✅ Lecture Spotify prête')});
   PL.addListener('not_ready',()=>{DEV=null;setst('⚠️ Lecteur déconnecté')});
-  ['initialization_error','authentication_error','account_error','playback_error'].forEach(k=>PL.addListener(k,e=>setst('❌ '+k+' : '+e.message)));
+  ['initialization_error','authentication_error','account_error','playback_error'].forEach(k=>PL.addListener(k,e=>{setst('❌ '+k+' : '+e.message);if(k==='playback_error')diag()}));
+  PL.addListener('autoplay_failed',()=>setst('⚠️ Autoplay bloqué par Chrome : clique n\'importe où sur la page puis réessaie'));
+  PL.addListener('player_state_changed',s=>{if(s)console.log('état',s.paused?'pause':'lecture',s.position,s.track_window.current_track&&s.track_window.current_track.name)});
   PL.connect();
 }
-async function playTrack(t){const tok=await tokenP();const r=await fetch('https://api.spotify.com/v1/me/player/play?device_id='+DEV,{method:'PUT',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({uris:[t.uri],position_ms:t.pos})});if(!r.ok)setst('❌ Lecture refusée ('+r.status+')');}
+let XFER=false;
+async function playTrack(t){
+  const tok=await tokenP(),H={Authorization:'Bearer '+tok,'Content-Type':'application/json'};
+  if(!XFER){const x=await fetch('https://api.spotify.com/v1/me/player',{method:'PUT',headers:H,body:JSON.stringify({device_ids:[DEV],play:false})});XFER=true;await new Promise(r=>setTimeout(r,800));if(!x.ok&&x.status!==202&&x.status!==204)console.warn('transfert',x.status);}
+  const r=await fetch('https://api.spotify.com/v1/me/player/play?device_id='+DEV,{method:'PUT',headers:H,body:JSON.stringify({uris:[t.uri],position_ms:t.pos})});
+  if(!r.ok){let b='';try{b=(await r.json()).error.message}catch{}setst('❌ Lecture refusée ('+r.status+') '+b)}
+}
+async function diag(){let w='non disponible';try{await navigator.requestMediaKeySystemAccess('com.widevine.alpha',[{initDataTypes:['cenc'],audioCapabilities:[{contentType:'audio/mp4;codecs="mp4a.40.2"'}]}]);w='OK'}catch(e){w='❌ '+e.message}
+ setst(PST.split(' | ')[0]+' | Navigateur : '+((navigator.userAgent.match(/(Chrome|Firefox|Edg|Version)\/[\d.]+/)||['?'])[0])+' · Widevine (DRM) : '+w+' · Lecteur Spotify : '+(DEV?'connecté':'non connecté'));}
 async function testSound(){if(!DEV)return setst('Active d\'abord la lecture');try{PL.activateElement&&PL.activateElement();const j=await(await fetch('/api/sample?pin='+encodeURIComponent(PINV))).json();await playTrack({uri:j.uri,pos:Math.min(40000,Math.max(0,j.dur-15000))});setTimeout(()=>PL.pause(),8000);setst('🔊 Test en cours (8 s)… tu dois entendre de la musique');}catch(e){setst('❌ '+e.message)}}
 function startGame(){if(S.mode==='real'&&!S.only&&!confirm('Lancer avec les morceaux de TOUS les joueurs ? (pour répéter seule, choisis « Répétition »)'))return;if(S.mode==='real'&&!DEV)return alert('Active d\'abord la lecture Spotify (bouton ci-dessus).');send({t:'start'})}
 function render(){const s=S,a=document.getElementById('app'),real=s.mode==='real';let h='';
@@ -40,7 +50,7 @@ if(s.phase==='lobby'){
 <p>Mode : ${[['test','Mode test'],['real','Vraie partie']].map(([k,l])=>`<button class="${s.mode===k?'go':''}" onclick="send({t:'cfg',mode:'${k}'})">${l}</button>`).join('')}</p>
 ${real?`<div class=warn style="font-size:22px">${miss.length?'⚠️ Morceaux manquants : '+miss.map(x=>esc(x.name)+' ('+x.n+'/'+x.need+')').join(', '):'✅ Tous les morceaux sont enregistrés'} <button onclick="send({t:'refresh'})">🔄</button></div>
 <p>Morceaux utilisés : ${[[null,'Tous les joueurs (vraie soirée)'],['Mélanie','Répétition : seulement ceux de Mélanie']].map(([k,l])=>`<button class="${s.only===k?'go':''}" onclick="send({t:'cfg',only:${k?`'${k}'`:'null'}})">${l}</button>`).join('')}</p>
-<p><span id=pst>${PST}</span><br><button onclick="initPlayer()">🔊 Activer la lecture Spotify</button><button onclick="testSound()">🎚️ Tester le son</button></p>`:''}
+<p><span id=pst>${PST}</span><br><button onclick="initPlayer()">🔊 Activer la lecture Spotify</button><button onclick="testSound()">🎚️ Tester le son</button><button onclick="diag()">🩺 Diagnostic</button></p>`:''}
 <p>Temps de réponse : ${[20,30,45].map(t=>`<button class="${s.timer===t?'go':''}" onclick="send({t:'cfg',timer:${t}})">${t} s</button>`).join('')}</p>
 <p>Nombre de questions : ${[2,3].map(p=>`<button class="${s.per===p?'go':''}" onclick="send({t:'cfg',per:${p}})">${p} titres/pers. · ${nq(s,p)} questions · ≈ ${est(s,p)} min</button>`).join('')}</p>
 <p style="opacity:.5;font-size:16px">Durée maximale estimée (récaps non skippés, tout le monde prend tout son temps) : en pratique, un peu moins.</p>
