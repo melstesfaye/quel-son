@@ -21,14 +21,14 @@ async function initPlayer(){
   PL=new Spotify.Player({name:'Quel son (TV)',getOAuthToken:cb=>tokenP().then(cb).catch(e=>setst('Erreur jeton : '+e.message)),volume:.9});
   PL.addListener('ready',e=>{if(EXT)return;DEV=e.device_id;setst('✅ Lecture Spotify prête')});
   PL.addListener('not_ready',()=>{if(EXT)return;DEV=null;setst('⚠️ Lecteur déconnecté')});
-  ['initialization_error','authentication_error','account_error','playback_error'].forEach(k=>PL.addListener(k,e=>{setst('❌ '+k+' : '+e.message);if(k==='playback_error')diag()}));
+  ['initialization_error','authentication_error','account_error','playback_error'].forEach(k=>PL.addListener(k,e=>{if(EXT)return;setst('❌ '+k+' : '+e.message);if(k==='playback_error')diag()}));
   PL.addListener('autoplay_failed',()=>setst('⚠️ Autoplay bloqué par Chrome : clique n\'importe où sur la page puis réessaie'));
   PL.addListener('player_state_changed',s=>{if(s)console.log('état',s.paused?'pause':'lecture',s.position,s.track_window.current_track&&s.track_window.current_track.name)});
   PL.connect();
 }
 let XFER=false,DEVS=[],EXT=false;
 async function listDevices(){PINV=PINV||localStorage.apin||(localStorage.apin=prompt('Code admin ?')||'');try{const tok=await tokenP();const j=await(await fetch('https://api.spotify.com/v1/me/player/devices',{headers:{Authorization:'Bearer '+tok}})).json();DEVS=(j.devices||[]).filter(d=>d.name!=='Quel son (TV)');setst(DEVS.length?'Choisis l\'appareil qui jouera la musique :':'Aucun appareil trouvé : ouvre l\'appli Spotify sur ce Mac, lance un morceau 2 secondes, mets pause, puis réessaie.');render();}catch(e){setst('❌ '+e.message)}}
-function useDev(i){const d=DEVS[i];DEV=d.id;EXT=true;DEVS=[];setst('✅ Lecture via '+d.name+' (appli Spotify)');render();}
+function useDev(i){const d=DEVS[i];if(PL){try{PL.disconnect()}catch(e){}PL=null}DEV=d.id;EXT=true;DEVS=[];setst('✅ Lecture via '+d.name+' (appli Spotify)');render();}
 async function pauseTrack(){try{if(EXT){const tok=await tokenP();await fetch('https://api.spotify.com/v1/me/player/pause?device_id='+DEV,{method:'PUT',headers:{Authorization:'Bearer '+tok}});}else PL&&PL.pause();}catch(e){}}
 async function playTrack(t){
   const tok=await tokenP(),H={Authorization:'Bearer '+tok,'Content-Type':'application/json'};
@@ -36,7 +36,7 @@ async function playTrack(t){
   const r=await fetch('https://api.spotify.com/v1/me/player/play?device_id='+DEV,{method:'PUT',headers:H,body:JSON.stringify({uris:[t.uri],position_ms:t.pos})});
   if(!r.ok){let b='';try{b=(await r.json()).error.message}catch{}setst('❌ Lecture refusée ('+r.status+') '+b)}
 }
-async function diag(){let me='';try{const tok=await tokenP();const j=await(await fetch('https://api.spotify.com/v1/me',{headers:{Authorization:'Bearer '+tok}})).json();me=' · Compte : '+(j.product||'?')+' / '+(j.country||'?');}catch(e){}
+async function diag(){let me='';try{const tok=await tokenP();const j=await(await fetch('https://api.spotify.com/v1/me',{headers:{Authorization:'Bearer '+tok}})).json();me=' · Compte : '+(j.product||'non communiqué')+' / '+(j.country||'non communiqué');}catch(e){}
  let w='non disponible';try{await navigator.requestMediaKeySystemAccess('com.widevine.alpha',[{initDataTypes:['cenc'],audioCapabilities:[{contentType:'audio/mp4;codecs="mp4a.40.2"'}]}]);w='OK'}catch(e){w='❌ '+e.message}
  setst(PST.split(' | ')[0]+' | Navigateur : '+((navigator.userAgent.match(/(Chrome|Firefox|Edg|Version)\/[\d.]+/)||['?'])[0])+' · Widevine (DRM) : '+w+' · Lecteur Spotify : '+(DEV?'connecté':'non connecté')+me);}
 async function testSound(){if(!DEV)return setst('Active d\'abord la lecture');try{PL&&PL.activateElement&&PL.activateElement();const j=await(await fetch('/api/sample?pin='+encodeURIComponent(PINV))).json();await playTrack({uri:j.uri,pos:Math.min(40000,Math.max(0,j.dur-15000))});setTimeout(pauseTrack,8000);setst('🔊 Test en cours (8 s)… tu dois entendre de la musique');}catch(e){setst('❌ '+e.message)}}
