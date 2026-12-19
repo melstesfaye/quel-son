@@ -7,9 +7,10 @@ const PORT=process.env.PORT||3000;
 const FAST=!!process.env.FAST,REVEAL_S=20,RANK_S=45,SUSP_S=12,COUNT_S=FAST?0.2:5,PIN=process.env.ADMIN_PIN||'0000';
 const ip=Object.values(os.networkInterfaces()).flat().find(i=>/4/.test(i.family)&&!i.internal)?.address||'localhost';
 const URL_=process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||`http://${ip}:${PORT}`;
-const NAMES=['Mélanie','Maxime','Julia','Nicolas','Lina','Gaella','Alexandre','Théodule','Romain','Yann','Simon','Manon'];
-const TH={Ménage:"LE son que tu chantes à tue-tête quand tu fais du ménage",Sport:"Le son que tu écoutes quand tu pousses à la salle",Sexe:"Le son que tu écoutes pour faire l'amour",Autoroute:"Le son que tu écoutes à 140 sur l'autoroute au coucher du soleil",Travail:"Le son que tu mets au boulot pour te concentrer (ou absolument pas)",Rupture:"Le son que tu écoutes en mode rupture amoureuse",Fête:"Le son qui te fait aller sur la piste de danse DI-RECT",Nostalgie:"Le son qui te rend nostalgique",Moral:"Le son que tu écoutes quand t'as confiance en toi",Réconfort:"Le son que tu écoutes quand t'as besoin de réconfort"};
-const A={Théodule:['Ménage','Nostalgie','Sexe'],Mélanie:['Autoroute','Travail','Rupture'],Alexandre:['Autoroute','Nostalgie','Réconfort'],Nicolas:['Réconfort','Nostalgie','Autoroute'],Gaella:['Fête','Moral','Sport'],Lina:['Ménage','Sport','Travail'],Julia:['Autoroute','Réconfort','Rupture'],Simon:['Ménage','Rupture','Moral'],Yann:['Sport','Nostalgie','Fête'],Romain:['Ménage','Sexe','Travail'],Maxime:['Fête','Travail','Sexe'],Manon:['Moral','Rupture','Fête']};
+const NAMES=['Mélanie','Maxime','Julia','Nicolas','Lina','Gaella','Alexandre','Théodule','Romain','Yann','Simon','Manon','Anthony'];
+const TH={Ménage:"LE son que tu chantes à tue-tête quand tu fais du ménage",Sport:"Le son que tu écoutes quand tu pousses à la salle",Sexe:"Le son que tu écoutes pour faire l'amour",Autoroute:"Le son que tu écoutes à 140 sur l'autoroute au coucher du soleil",Travail:"Le son que tu mets au boulot pour te concentrer (ou absolument pas)",Rupture:"Le son que tu écoutes en mode rupture amoureuse",'Plaisir coupable':"Le son que tu écoutes en cachette et que t'assumes moyennement",Fête:"Le son qui te fait aller sur la piste de danse DI-RECT",Nostalgie:"Le son qui te rend nostalgique",Moral:"Le son que tu écoutes quand t'as confiance en toi",Réconfort:"Le son que tu écoutes quand t'as besoin de réconfort"};
+const A0={Théodule:['Ménage','Nostalgie','Sexe'],Mélanie:['Autoroute','Travail','Rupture'],Alexandre:['Autoroute','Nostalgie','Réconfort'],Nicolas:['Réconfort','Nostalgie','Autoroute'],Gaella:['Fête','Moral','Sport'],Lina:['Ménage','Sport','Travail'],Julia:['Autoroute','Réconfort','Rupture'],Simon:['Ménage','Rupture','Moral'],Yann:['Sport','Nostalgie','Fête'],Romain:['Ménage','Sexe','Travail'],Maxime:['Fête','Travail','Sexe']};
+const A={Théodule:['Plaisir coupable','Nostalgie','Sexe'],Mélanie:['Autoroute','Travail','Rupture'],Alexandre:['Autoroute','Nostalgie','Réconfort'],Nicolas:['Réconfort','Nostalgie','Autoroute'],Gaella:['Fête','Moral','Sport'],Lina:['Ménage','Sport','Travail'],Julia:['Autoroute','Réconfort','Rupture'],Simon:['Ménage','Rupture','Moral'],Yann:['Sport','Nostalgie','Fête'],Romain:['Ménage','Sexe','Travail'],Maxime:['Fête','Plaisir coupable','Sexe'],Manon:['Moral','Rupture','Fête'],Anthony:['Plaisir coupable','Sport','Réconfort']};
 const SONGS=["Dancing Queen — ABBA","Billie Jean — Michael Jackson","Bohemian Rhapsody — Queen","Smells Like Teen Spirit — Nirvana","Rolling in the Deep — Adele","Uptown Funk — Bruno Mars","Lose Yourself — Eminem","Hotel California — Eagles","Wonderwall — Oasis","Stayin' Alive — Bee Gees","Alors on danse — Stromae","Les Lacs du Connemara — Michel Sardou","La Bohème — Charles Aznavour","Despacito — Luis Fonsi","Shape of You — Ed Sheeran","Blinding Lights — The Weeknd","Get Lucky — Daft Punk","One More Time — Daft Punk","Take On Me — a-ha","Livin' on a Prayer — Bon Jovi","Don't Stop Believin' — Journey","Mr. Brightside — The Killers","Seven Nation Army — The White Stripes","Back in Black — AC/DC","Africa — Toto","Je veux — ZAZ","Foule sentimentale — Alain Souchon","Aïcha — Khaled","Djadja — Aya Nakamura","Hello — Adele","Someone Like You — Adele","Halo — Beyoncé","Sweet Child O' Mine — Guns N' Roses","Poker Face — Lady Gaga"];
 const hi=u=>String(u||'').replace('ab67616d00004851','ab67616d0000b273');
 const sh=a=>a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
@@ -30,9 +31,9 @@ function build(){
     else for(let k=0;k<500;k++){sel=L.flatMap(n=>sh(av(n)).slice(0,2).map(t=>mk(n,t)));if(new Set(sel.map(q=>q.theme)).size===all)break;}
     G.qs=sh(sel);
   }else{
-    const TN=NAMES.filter(n=>n!=='Manon');
-    if(G.per===3)sel=TN.flatMap(n=>A[n].map(t=>({owner:n,theme:t})));
-    else for(let k=0;k<500;k++){sel=TN.flatMap(n=>sh(A[n]).slice(0,2).map(t=>({owner:n,theme:t})));if(new Set(sel.map(q=>q.theme)).size===10)break;}
+    const TN=Object.keys(A0);
+    if(G.per===3)sel=TN.flatMap(n=>A0[n].map(t=>({owner:n,theme:t})));
+    else for(let k=0;k<500;k++){sel=TN.flatMap(n=>sh(A0[n]).slice(0,2).map(t=>({owner:n,theme:t})));if(new Set(sel.map(q=>q.theme)).size===10)break;}
     const s=sh(SONGS);G.qs=sh(sel).map((q,k)=>({...q,song:s[k%s.length]}));
   }
   G.i=-1;
