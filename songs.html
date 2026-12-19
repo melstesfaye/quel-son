@@ -3,7 +3,7 @@
 <body><div id=app><h1>🎧 Choisis tes sons</h1><p>Aucun son n'est joué ici : cherche le titre, sélectionne-le, c'est tout. Tu peux revenir modifier tes choix jusqu'au début de la partie. <b>Ne montre pas tes choix aux autres 🤫</b></p>
 <p>Ton prénom</p><select id=nm></select><button class=go onclick=load()>Continuer</button><p id=msg class=er></p><div id=st></div><div id=cards></div></div>
 <script>
-const NAMES=['Alexandre','Gaella','Julia','Lina','Maxime','Mélanie','Nicolas','Romain','Simon','Théodule','Yann'];
+const NAMES=['Alexandre','Gaella','Julia','Lina','Manon','Maxime','Mélanie','Nicolas','Romain','Simon','Théodule','Yann'];
 const pid=localStorage.pid||(localStorage.pid=Math.random().toString(36).slice(2)+Date.now().toString(36));
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
